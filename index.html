@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>공부일지</title>
+<style>
+  :root {
+    --bg: #f6f7fb; --card: #ffffff; --ink: #1f2430; --sub: #6b7280; --line: #e5e7eb;
+    --accent: #4f46e5; --accent-soft: #eef2ff; --rest: #10b981; --rest-soft: #ecfdf5; --warn: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+         background: var(--bg); color: var(--ink); line-height: 1.6; }
+  header { max-width: 1100px; margin: 0 auto; padding: 32px 20px 8px; display: flex; flex-wrap: wrap;
+           align-items: flex-end; justify-content: space-between; gap: 12px; }
+  header h1 { margin: 0; font-size: 28px; }
+  header .date { color: var(--sub); }
+  .total { background: var(--accent-soft); color: var(--accent); padding: 8px 14px; border-radius: 999px; font-weight: 700; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px 20px 48px; display: grid;
+         grid-template-columns: 1.4fr 1fr; gap: 20px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  section h2 { margin: 0 0 14px; font-size: 19px; display: flex; align-items: center; gap: 8px; }
+  .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+         background: var(--accent); color: #fff; font-size: 14px; }
+  .col { display: flex; flex-direction: column; gap: 20px; }
+
+  details.topic { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 10px; overflow: hidden; }
+  details.topic summary { cursor: pointer; padding: 12px 16px; font-weight: 700; list-style: none;
+                          display: flex; justify-content: space-between; background: #fafafa; }
+  details.topic summary::after { content: "▾"; color: var(--sub); transition: transform .2s; }
+  details.topic[open] summary::after { transform: rotate(180deg); }
+  .topic-body { padding: 6px 16px 14px; }
+  .topic-body ol { margin: 6px 0; padding-left: 20px; }
+  .topic-body li { margin: 4px 0; }
+  .topic-body .tip { background: var(--accent-soft); border-radius: 8px; padding: 8px 12px; font-size: 14px; margin-top: 8px; }
+  code { background: #f3f4f6; padding: 1px 6px; border-radius: 4px; font-size: 13px; }
+
+  .row { display: flex; gap: 8px; margin-top: 10px; }
+  .row input { flex: 1; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; }
+  button { font: inherit; cursor: pointer; border: none; border-radius: 10px; padding: 10px 14px;
+           background: var(--accent); color: #fff; font-weight: 600; }
+  button.ghost { background: #f3f4f6; color: var(--ink); }
+  button.x { background: none; color: var(--sub); padding: 2px 8px; }
+  button.x:hover { color: var(--warn); }
+  ul.list { list-style: none; padding: 0; margin: 10px 0 0; }
+  ul.list li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px dashed var(--line); }
+  ul.list li span { flex: 1; }
+  ul.list li.done span { text-decoration: line-through; color: var(--sub); }
+  .empty { color: var(--sub); font-size: 14px; padding: 8px 4px; }
+  h3 { font-size: 15px; margin: 18px 0 0; color: var(--sub); }
+
+  .timer { text-align: center; }
+  .modes { display: flex; gap: 6px; justify-content: center; margin-bottom: 14px; }
+  .modes button { background: #f3f4f6; color: var(--sub); padding: 6px 12px; font-size: 14px; }
+  .modes button.on { background: var(--accent); color: #fff; }
+  .timer.rest .modes button.on { background: var(--rest); }
+  .ring { position: relative; width: 220px; height: 220px; margin: 0 auto; }
+  .ring svg { transform: rotate(-90deg); }
+  .ring .track { stroke: var(--line); }
+  .ring .prog { stroke: var(--accent); transition: stroke-dashoffset .3s linear; }
+  .timer.rest .ring .prog { stroke: var(--rest); }
+  .ring .time { position: absolute; inset: 0; display: grid; place-content: center; }
+  .ring .time b { font-size: 46px; font-variant-numeric: tabular-nums; }
+  .ring .time small { color: var(--sub); }
+  .controls { display: flex; gap: 8px; justify-content: center; margin-top: 16px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+  .stat { background: var(--bg); border-radius: 12px; padding: 12px; }
+  .stat b { display: block; font-size: 22px; }
+  .stat small { color: var(--sub); }
+  .history li { font-size: 14px; }
+  .bar { height: 8px; background: var(--accent-soft); border-radius: 4px; flex: 1; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>📘 공부일지</h1>
+    <div class="date" id="today"></div>
+  </div>
+  <div class="total">오늘 순공부시간 <span id="headerTotal">0분</span></div>
+</header>
+
+<main>
+  <div class="col">
+    <!-- ① 무엇을 공부했나 -->
+    <section>
+      <h2><span class="num">1</span> 오늘 무엇을 공부했나</h2>
+
+      <details class="topic" open>
+        <summary>✍️ 프롬프트 작성방법 5단계</summary>
+        <div class="topic-body">
+          <ol>
+            <li><b>역할 부여</b> — AI에게 역할을 정해준다. <br><code>너는 10년 차 웹 개발자야</code></li>
+            <li><b>맥락 제공</b> — 배경·목적·대상을 알려준다. <br><code>코딩 초보가 오늘 배운 것을 기록하려고 해</code></li>
+            <li><b>구체적 작업 지시</b> — 무엇을 해야 하는지 명확히 말한다. <br><code>공부일지 웹페이지를 만들어줘</code></li>
+            <li><b>출력 형식 지정</b> — 결과물의 형태·구조·분량을 정한다. <br><code>HTML 한 파일, 섹션 3개, 한국어</code></li>
+            <li><b>예시 제공 &amp; 검토·반복</b> — 예시를 주고, 결과를 확인하며 고쳐 나간다.</li>
+          </ol>
+          <div class="tip">💡 핵심: 모호하게 말하면 모호한 결과가 나온다. 구체적일수록 원하는 결과에 가까워진다.</div>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary>🐙 깃허브에 커밋 및 푸시하는 법</summary>
+        <div class="topic-body">
+          <ol>
+            <li><code>git init</code> — 현재 폴더를 git 저장소로 만든다</li>
+            <li><code>git add .</code> — 변경된 파일을 스테이징(커밋 준비)한다</li>
+            <li><code>git commit -m "메시지"</code> — 변경 내용을 기록(스냅샷)한다</li>
+            <li><code>git remote add origin &lt;저장소 URL&gt;</code> — 깃허브 원격 저장소를 연결한다<br>
+                (또는 <code>gh repo create</code>로 저장소 생성과 연결을 한 번에)</li>
+            <li><code>git push -u origin main</code> — 깃허브에 업로드한다</li>
+          </ol>
+          <div class="tip">💡 흐름: 작업 → add → commit → push. 커밋 메시지는 "무엇을 왜 바꿨는지" 짧게.</div>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary>🤖 AI 활용 프로그램 만드는 법</summary>
+        <div class="topic-body">
+          <ol>
+            <li><b>CLAUDE.md 작성</b> — 프로젝트 설명·규칙·구조를 적어 AI가 매번 참고하게 한다</li>
+            <li><b>요구사항 전달</b> — 5단계 프롬프트로 Claude Code에 만들 것을 설명한다</li>
+            <li><b>계획 확인</b> — AI가 세운 계획을 검토하고 승인한다</li>
+            <li><b>생성 → 실행 → 수정 반복</b> — 결과를 직접 실행해 보고 피드백한다</li>
+            <li><b>커밋 &amp; 푸시</b> — 완성된 결과를 깃허브에 올려 기록·공유한다</li>
+          </ol>
+          <div class="tip">💡 AI는 도구, 방향은 내가 정한다. 작게 만들고 자주 확인하기.</div>
+        </div>
+      </details>
+
+      <h3>📝 추가로 배운 점 / 메모</h3>
+      <ul class="list" id="noteList"></ul>
+      <form class="row" id="noteForm">
+        <input id="noteInput" placeholder="오늘 배운 점을 한 줄로 적어보세요" autocomplete="off">
+        <button>추가</button>
+      </form>
+    </section>
+
+    <!-- ② 무엇을 할 건가 -->
+    <section>
+      <h2><span class="num">2</span> 앞으로 무엇을 할 건가</h2>
+      <ul class="list" id="todoList"></ul>
+      <form class="row" id="todoForm">
+        <input id="todoInput" placeholder="다음에 할 일을 입력하세요" autocomplete="off">
+        <button>추가</button>
+      </form>
+    </section>
+  </div>
+
+  <div class="col">
+    <!-- ③ 순공부시간 -->
+    <section class="timer" id="timerBox">
+      <h2><span class="num">3</span> 순공부시간 · 뽀모도로</h2>
+      <div class="modes">
+        <button data-mode="focus" class="on">집중 25분</button>
+        <button data-mode="short">휴식 5분</button>
+        <button data-mode="long">긴 휴식 15분</button>
+      </div>
+      <div class="ring">
+        <svg width="220" height="220">
+          <circle class="track" cx="110" cy="110" r="96" fill="none" stroke-width="12"/>
+          <circle class="prog" id="prog" cx="110" cy="110" r="96" fill="none" stroke-width="12" stroke-linecap="round"/>
+        </svg>
+        <div class="time"><b id="clock">25:00</b><small id="modeLabel">집중 시간</small></div>
+      </div>
+      <div class="controls">
+        <button id="startBtn">▶ 시작</button>
+        <button class="ghost" id="resetBtn">↺ 리셋</button>
+        <button class="ghost" id="skipBtn">⏭ 건너뛰기</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><b id="statTime">0분</b><small>오늘 순공부시간</small></div>
+        <div class="stat"><b id="statCount">0회</b><small>완료한 뽀모도로</small></div>
+      </div>
+      <h3 style="text-align:left">📅 날짜별 기록</h3>
+      <ul class="list history" id="historyList"></ul>
+    </section>
+  </div>
+</main>
+
+<script>
+const KEY = 'studylog.v1';
+const DURATION = { focus: 25 * 60, short: 5 * 60, long: 15 * 60 };
+const LABEL = { focus: '집중 시간', short: '짧은 휴식', long: '긴 휴식' };
+
+const pad = n => String(n).padStart(2, '0');
+const dateKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const fmtMin = sec => {
+  const m = Math.floor(sec / 60), h = Math.floor(m / 60);
+  return h ? `${h}시간 ${m % 60}분` : `${m}분`;
+};
+const $ = id => document.getElementById(id);
+
+// ---------- 저장소 ----------
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.days && s.todos) return s;
+  } catch (e) {}
+  return {
+    days: {},
+    todos: [
+      { text: '프롬프트 5단계로 나만의 프로그램 하나 더 만들어보기', done: false },
+      { text: 'git branch / pull 개념 공부하기', done: false },
+      { text: '매일 공부일지 작성하고 커밋·푸시하기', done: false },
+    ],
+  };
+}
+const state = load();
+const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+const day = () => (state.days[dateKey()] ||= { notes: [], focusSeconds: 0, sessions: 0 });
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+// ---------- ① 메모 ----------
+function renderNotes() {
+  const notes = day().notes;
+  $('noteList').innerHTML = notes.length
+    ? notes.map((n, i) => `<li><span>${esc(n)}</span><button class="x" data-i="${i}" title="삭제">✕</button></li>`).join('')
+    : '<li class="empty">아직 메모가 없어요.</li>';
+}
+$('noteForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = $('noteInput').value.trim();
+  if (!v) return;
+  day().notes.push(v); $('noteInput').value = ''; save(); renderNotes();
+});
+$('noteList').addEventListener('click', e => {
+  if (!e.target.matches('.x')) return;
+  day().notes.splice(+e.target.dataset.i, 1); save(); renderNotes();
+});
+
+// ---------- ② 할 일 ----------
+function renderTodos() {
+  $('todoList').innerHTML = state.todos.length
+    ? state.todos.map((t, i) => `<li class="${t.done ? 'done' : ''}">
+        <input type="checkbox" data-i="${i}" ${t.done ? 'checked' : ''}>
+        <span>${esc(t.text)}</span><button class="x" data-i="${i}" title="삭제">✕</button></li>`).join('')
+    : '<li class="empty">할 일이 없어요. 새로 추가해보세요!</li>';
+}
+$('todoForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = $('todoInput').value.trim();
+  if (!v) return;
+  state.todos.push({ text: v, done: false }); $('todoInput').value = ''; save(); renderTodos();
+});
+$('todoList').addEventListener('click', e => {
+  const i = +e.target.dataset.i;
+  if (e.target.matches('input[type=checkbox]')) state.todos[i].done = e.target.checked;
+  else if (e.target.matches('.x')) state.todos.splice(i, 1);
+  else return;
+  save(); renderTodos();
+});
+
+// ---------- ③ 뽀모도로 ----------
+const CIRC = 2 * Math.PI * 96;
+$('prog').style.strokeDasharray = CIRC;
+let mode = 'focus', remaining = DURATION.focus, running = false, endAt = 0, lastTick = 0, timerId = null;
+let focusInCycle = 0; // 긴 휴식 판단용
+
+function renderTimer() {
+  const r = Math.max(0, Math.ceil(remaining));
+  $('clock').textContent = `${pad(Math.floor(r / 60))}:${pad(r % 60)}`;
+  $('modeLabel').textContent = LABEL[mode];
+  $('prog').style.strokeDashoffset = CIRC * (1 - remaining / DURATION[mode]);
+  $('startBtn').textContent = running ? '⏸ 일시정지' : '▶ 시작';
+  $('timerBox').classList.toggle('rest', mode !== 'focus');
+  document.querySelectorAll('.modes button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  document.title = running ? `${$('clock').textContent} · ${LABEL[mode]}` : '공부일지';
+}
+
+function renderStats() {
+  const d = day();
+  $('statTime').textContent = fmtMin(d.focusSeconds);
+  $('headerTotal').textContent = fmtMin(d.focusSeconds);
+  $('statCount').textContent = `${d.sessions}회`;
+  const keys = Object.keys(state.days).filter(k => state.days[k].focusSeconds > 0).sort().reverse().slice(0, 7);
+  const max = Math.max(1, ...keys.map(k => state.days[k].focusSeconds));
+  $('historyList').innerHTML = keys.length
+    ? keys.map(k => `<li><span style="flex:0 0 92px">${k.slice(5).replace('-', '/')}</span>
+        <div class="bar"><i style="width:${state.days[k].focusSeconds / max * 100}%"></i></div>
+        <span style="flex:0 0 80px;text-align:right">${fmtMin(state.days[k].focusSeconds)}</span></li>`).join('')
+    : '<li class="empty">집중 세션을 시작하면 기록이 쌓여요.</li>';
+}
+
+// 집중 모드에서 실제로 흐른 시간만 순공부시간에 누적
+function credit(now) {
+  if (running && mode === 'focus') {
+    day().focusSeconds += (now - lastTick) / 1000;
+    save();
+  }
+  lastTick = now;
+}
+
+function tick() {
+  const now = Date.now();
+  credit(now);
+  remaining = (endAt - now) / 1000;
+  if (remaining <= 0) { remaining = 0; finish(); return; }
+  renderTimer(); renderStats();
+}
+
+function start() {
+  running = true; lastTick = Date.now(); endAt = lastTick + remaining * 1000;
+  timerId = setInterval(tick, 250); renderTimer();
+}
+function pause() {
+  credit(Date.now()); running = false; clearInterval(timerId); renderTimer(); renderStats();
+}
+function setMode(m) {
+  if (running) pause();
+  mode = m; remaining = DURATION[m]; renderTimer();
+}
+function finish() {
+  pause(); beep();
+  if (mode === 'focus') {
+    day().sessions++; save(); focusInCycle++;
+    setMode(focusInCycle % 4 === 0 ? 'long' : 'short');
+  } else setMode('focus');
+  renderStats();
+  document.title = '⏰ 시간 종료! · 공부일지';
+}
+
+function beep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.35, 0.7].forEach(t => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.25, ctx.currentTime + t);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.3);
+      o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.3);
+    });
+  } catch (e) {}
+}
+
+$('startBtn').onclick = () => (running ? pause() : start());
+$('resetBtn').onclick = () => setMode(mode);
+$('skipBtn').onclick = () => { if (running) pause(); remaining = 0; finishSkip(); };
+function finishSkip() { // 건너뛰기는 세션 완료로 세지 않음
+  if (mode === 'focus') setMode(++focusInCycle % 4 === 0 ? 'long' : 'short'); else setMode('focus');
+}
+document.querySelectorAll('.modes button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+window.addEventListener('beforeunload', () => credit(Date.now()));
+
+// ---------- 시작 ----------
+$('today').textContent = new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+renderNotes(); renderTodos(); renderTimer(); renderStats();
+</script>
+</body>
+</html>
